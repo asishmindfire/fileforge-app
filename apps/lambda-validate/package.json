@@ -1,0 +1,15 @@
+{
+  "name": "@fileforge/lambda-validate",
+  "version": "0.1.0",
+  "private": true,
+  "description": "EventBridge-triggered Lambda: validates an uploaded file and enqueues the job. Bundled by CDK NodejsFunction (esbuild).",
+  "type": "module",
+  "main": "./src/handler.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@fileforge/shared": "*"
+  }
+}

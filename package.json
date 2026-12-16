@@ -1,0 +1,44 @@
+{
+  "name": "fileforge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "File-processing platform: presigned S3 uploads, event-driven processing on ECS Fargate, React dashboard.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "infra/cdk"
+  ],
+  "scripts": {
+    "build": "npm run build -w @fileforge/shared && npm run build --workspaces --if-present",
+    "typecheck": "npm run build -w @fileforge/shared && npm run typecheck --workspaces --if-present && tsc -p scripts/tsconfig.json",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm run test --workspaces --if-present",
+    "fixtures": "tsx scripts/generate-fixtures.ts",
+    "local:up": "docker compose -f infra/local/docker-compose.yml up -d --build",
+    "local:deploy": "tsx scripts/deploy-local.ts",
+    "local:down": "docker compose -f infra/local/docker-compose.yml down -v",
+    "e2e:local": "tsx scripts/e2e.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "pdf-lib": "^1.17.1",
+    "prettier": "^3.10.3",
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.16",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  }
+}
