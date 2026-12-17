@@ -22,6 +22,7 @@
     "test": "npm run test --workspaces --if-present",
     "fixtures": "tsx scripts/generate-fixtures.ts",
     "local:up": "docker compose -f infra/local/docker-compose.yml up -d --build",
+    "local:wait": "tsx scripts/wait-for-aws.ts",
     "local:deploy": "tsx scripts/deploy-local.ts",
     "local:down": "docker compose -f infra/local/docker-compose.yml down -v",
     "e2e:local": "tsx scripts/e2e.ts"

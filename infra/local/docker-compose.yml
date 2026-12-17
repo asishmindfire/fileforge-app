@@ -1,0 +1,11 @@
+# Local AWS emulator. Start: npm run local:up   Stop: npm run local:down
+services:
+  aws:
+    # Exact version, so the emulator behaves the same every day.
+    image: floci/floci:2.7.0
+    ports:
+      # host IP : host port : container port. 127.0.0.1 = only this PC can reach it.
+      - "127.0.0.1:4566:4566"
+    volumes:
+      # Lets Floci start other containers (needed to run the Lambda in Phase 7).
+      - /var/run/docker.sock:/var/run/docker.sock
