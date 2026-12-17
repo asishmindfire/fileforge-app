@@ -222,36 +222,36 @@ You build the project skeleton yourself, **one step at a time**. Each step ends 
 > ```
 > On `main`, delete everything **except** `IMPLEMENTATION_PLAN.md` and `.git/` (also delete `node_modules/`), then start at 1.1. Compare your work with the reference at any time: `git diff main reference/claude-scaffold -- package.json`.
 
-- [ ] **1.1 Git and ignore file.** The repo is already initialised (`git status` works). Create `.gitignore` for `node_modules/`, `dist/`, `cdk.out/`, `coverage/`, `.env`, `.env.*` (but keep `.env.example`), `*.local`.
+- [x] **1.1 Git and ignore file.** The repo is already initialised (`git status` works). Create `.gitignore` for `node_modules/`, `dist/`, `cdk.out/`, `coverage/`, `.env`, `.env.*` (but keep `.env.example`), `*.local`.
   - Check: `git status` doesn't list `node_modules` after step 1.2.
   - Commit: `chore: add gitignore`.
-- [ ] **1.2 Root `package.json`.** Run `npm init -y`, then edit it: `"private": true`, `"type": "module"`, `"engines": { "node": ">=22.12.0" }`, `"workspaces": ["packages/*", "apps/*", "infra/cdk"]`.
+- [x] **1.2 Root `package.json`.** Run `npm init -y`, then edit it: `"private": true`, `"type": "module"`, `"engines": { "node": ">=22.12.0" }`, `"workspaces": ["packages/*", "apps/*", "infra/cdk"]`.
   - Check: `npm install` runs without errors (nothing to install yet).
-- [ ] **1.3 TypeScript base config.** `npm i -D typescript@~5.9.3 @types/node@22 tsx` at the root. (TypeScript 5.9, not 7.x: the lint tools in 1.4 don't support newer versions yet.) Create `tsconfig.base.json`: `target ES2022`, `module`/`moduleResolution NodeNext`, `strict`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `isolatedModules`, `skipLibCheck`, `declaration`, `sourceMap`, `types: ["node"]`.
+- [x] **1.3 TypeScript base config.** `npm i -D typescript@~5.9.3 @types/node@22 tsx` at the root. (TypeScript 5.9, not 7.x: the lint tools in 1.4 don't support newer versions yet.) Create `tsconfig.base.json`: `target ES2022`, `module`/`moduleResolution NodeNext`, `strict`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `isolatedModules`, `skipLibCheck`, `declaration`, `sourceMap`, `types: ["node"]`.
   - Check: `npx tsc --version` prints 5.9.x.
   - Learn: what each option does (hover over it in VS Code).
-- [ ] **1.4 Lint and format.** `npm i -D eslint @eslint/js typescript-eslint eslint-config-prettier globals prettier`. Create `eslint.config.js` (flat config: `js.configs.recommended`, `tseslint.configs.recommended`, `prettier` last, ignore `dist`/`cdk.out`/`node_modules`), `.prettierrc.json`, `.prettierignore` (include `IMPLEMENTATION_PLAN.md` and `test-fixtures`), `.editorconfig`, and `.gitattributes` (`* text=auto eol=lf`, images and PDFs as `binary`).
+- [x] **1.4 Lint and format.** `npm i -D eslint @eslint/js typescript-eslint eslint-config-prettier globals prettier`. Create `eslint.config.js` (flat config: `js.configs.recommended`, `tseslint.configs.recommended`, `prettier` last, ignore `dist`/`cdk.out`/`node_modules`), `.prettierrc.json`, `.prettierignore` (include `IMPLEMENTATION_PLAN.md` and `test-fixtures`), `.editorconfig`, and `.gitattributes` (`* text=auto eol=lf`, images and PDFs as `binary`).
   - Check: `npx eslint .` and `npx prettier --check .` both run (no files yet is fine).
   - Commit: `chore: typescript, eslint, prettier`.
-- [ ] **1.5 Test runner.** `npm i -D vitest`.
+- [x] **1.5 Test runner.** `npm i -D vitest`.
   - Check: `npx vitest run --passWithNoTests` exits 0.
-- [ ] **1.6 Shared package** `packages/shared`: `package.json` (name `@fileforge/shared`, `"type": "module"`, `exports` → `./dist/index.js` with types `./dist/index.d.ts`, scripts `build` / `typecheck` / `test`), `tsconfig.json` extending `../../tsconfig.base.json` with `rootDir: src`, `outDir: dist`, a `tsconfig.build.json` that excludes `*.test.ts`, and `src/index.ts` exporting one constant.
+- [x] **1.6 Shared package** `packages/shared`: `package.json` (name `@fileforge/shared`, `"type": "module"`, `exports` → `./dist/index.js` with types `./dist/index.d.ts`, scripts `build` / `typecheck` / `test`), `tsconfig.json` extending `../../tsconfig.base.json` with `rootDir: src`, `outDir: dist`, a `tsconfig.build.json` that excludes `*.test.ts`, and `src/index.ts` exporting one constant.
   - Check: `npm install` at the root, then `npm run build -w @fileforge/shared` creates `packages/shared/dist/index.js` and `index.d.ts`.
   - Learn: why other packages import the built `dist/`, so `shared` must be built first.
-- [ ] **1.7 API, worker and Lambda packages** `apps/api`, `apps/worker`, `apps/lambda-validate`: same shape as 1.6, each with `"dependencies": { "@fileforge/shared": "*" }` and one `src` file that imports the constant from `@fileforge/shared` and logs it. The Lambda package has no `build` script (CDK bundles it with esbuild in Phase 4).
+- [x] **1.7 API, worker and Lambda packages** `apps/api`, `apps/worker`, `apps/lambda-validate`: same shape as 1.6, each with `"dependencies": { "@fileforge/shared": "*" }` and one `src` file that imports the constant from `@fileforge/shared` and logs it. The Lambda package has no `build` script (CDK bundles it with esbuild in Phase 4).
   - Check: `npm install`, then `npx tsx apps/api/src/server.ts` prints the constant. Look in `node_modules/@fileforge/`: `shared` is a link to `packages/shared`, not a copy.
   - Commit: `chore: shared, api, worker, lambda packages`.
-- [ ] **1.8 Web app** `apps/web`: from `apps/`, run `npm create vite@latest web -- --template react-ts`. Rename the package to `@fileforge/web`, delete the sample CSS/assets, keep a minimal `App.tsx`. In `vite.config.ts` add a dev-server proxy: `/api` → `http://localhost:3000`. Add a `typecheck` script.
+- [x] **1.8 Web app** `apps/web`: from `apps/`, run `npm create vite@latest web -- --template react-ts`. Rename the package to `@fileforge/web`, delete the sample CSS/assets, keep a minimal `App.tsx`. In `vite.config.ts` add a dev-server proxy: `/api` → `http://localhost:3000`. Add a `typecheck` script.
   - Check: `npm install` at the root, then `npm run dev -w @fileforge/web` and open http://localhost:5173. Then `npm run build -w @fileforge/web` creates `apps/web/dist/`.
   - Learn: why the proxy matters (same `/api` path locally as on CloudFront later, so no CORS for API calls).
   - Commit: `chore: web app`.
-- [ ] **1.9 CDK app** `infra/cdk`: in an **empty temporary folder** run `npx aws-cdk@latest init app --language typescript` and read what it generates. Then create `infra/cdk` by hand with only what you need: `package.json` (`@fileforge/cdk`, dependencies `aws-cdk-lib` and `constructs`, devDependency `aws-cdk`), `tsconfig.json`, `cdk.json` with `"app": "npx tsx bin/app.ts"`, and `bin/app.ts` that creates an `App`, reads `-c env=local|aws`, and calls `app.synth()`.
+- [x] **1.9 CDK app** `infra/cdk`: in an **empty temporary folder** run `npx aws-cdk@latest init app --language typescript` and read what it generates. Then create `infra/cdk` by hand with only what you need: `package.json` (`@fileforge/cdk`, dependencies `aws-cdk-lib` and `constructs`, devDependency `aws-cdk`), `tsconfig.json`, `cdk.json` with `"app": "npx tsx bin/app.ts"`, and `bin/app.ts` that creates an `App`, reads `-c env=local|aws`, and calls `app.synth()`.
   - Check: from `infra/cdk`, `npx cdk --version` works, and `npx tsx bin/app.ts` exits without error. (`npx cdk synth` will say "This app contains no stacks" until Phase 4; that's expected.)
   - Commit: `chore: cdk app`.
-- [ ] **1.10 Root scripts** in the root `package.json`: `build` (build `shared` first, then all workspaces), `typecheck` (same order), `lint`, `format`, `test`. Add the `local:*` and `e2e:local` scripts later, in the phase that needs them.
+- [x] **1.10 Root scripts** in the root `package.json`: `build` (build `shared` first, then all workspaces), `typecheck` (same order), `lint`, `format`, `test`. Add the `local:*` and `e2e:local` scripts later, in the phase that needs them.
   - Check: `npm run typecheck`, `npm run lint`, `npm test` all pass.
-- [ ] **1.11 `.env.example`** with the variable names from Appendix C (values for local only, no real secrets).
-- [ ] **1.12 Test files.** `npm i -D sharp pdf-lib` at the root, then write `scripts/generate-fixtures.ts` that creates in `test-fixtures/`:
+- [x] **1.11 `.env.example`** with the variable names from Appendix C (values for local only, no real secrets).
+- [x] **1.12 Test files.** `npm i -D sharp pdf-lib` at the root, then write `scripts/generate-fixtures.ts` that creates in `test-fixtures/`:
   - `sample.png`, `sample.jpg` (made with `sharp`), `sample.pdf` (3 pages with title/author, made with `pdf-lib`)
   - `broken.pdf`: starts with `%PDF-` but the rest is random bytes (passes the Lambda, fails `pdf-lib`)
   - `fake.png`: a text file named `.png` (rejected by the Lambda)
@@ -278,8 +278,8 @@ Everything that must behave the same in API, worker and Lambda goes here.
 
 **Suggested order:** 2.3 types → 2.4 status rules (+ tests) → 2.7 file type (+ tests) → 2.1 config → 2.6 logger → 2.2 AWS clients → 2.5 repository. Pure logic first, AWS-facing code last. You can't run 2.5 against anything until Phase 3/4, so write it now and test it then.
 
-- [ ] **2.1 Config loader** (`config.ts`): read and validate env vars with `zod`; fail fast on missing values. See Appendix C.
-- [ ] **2.2 AWS client factory** (`aws.ts`), **the one switch**:
+- [x] **2.1 Config loader** (`config.ts`): read and validate env vars with `zod`; fail fast on missing values. See Appendix C.
+- [x] **2.2 AWS client factory** (`aws.ts`), **the one switch**:
   ```ts
   const endpoint = process.env.AWS_ENDPOINT_URL;            // set locally, unset on AWS
   const common = endpoint ? { endpoint, region, credentials: { accessKeyId: 'test', secretAccessKey: 'test' } } : { region };
@@ -288,8 +288,8 @@ Everything that must behave the same in API, worker and Lambda goes here.
   export const sqs = new SQSClient(common);
   ```
   - Add a **second S3 client used only for presigning** with `AWS_PUBLIC_ENDPOINT_URL` (falls back to `AWS_ENDPOINT_URL`). See Appendix E, gotcha #1.
-- [ ] **2.3 Types** (`types.ts`): `JobStatus`, `FileKind` (`image` | `pdf`), `Job`, `JobMessage` (`{ jobId, bucket, key, kind, attempt }`).
-- [ ] **2.4 Status rules** (`status.ts`):
+- [x] **2.3 Types** (`types.ts`): `JobStatus`, `FileKind` (`image` | `pdf`), `Job`, `JobMessage` (`{ jobId, bucket, key, kind, attempt }`).
+- [x] **2.4 Status rules** (`status.ts`):
   ```ts
   const allowedPrevious: Record<JobStatus, JobStatus[]> = {
     pending:    ['failed'],                 // only via retry (create uses attribute_not_exists)
@@ -298,10 +298,10 @@ Everything that must behave the same in API, worker and Lambda goes here.
     failed:     ['pending', 'processing'],
   };
   ```
-- [ ] **2.5 Job repository** (`jobs-repo.ts`): `createJob`, `getJob`, `listRecentJobs`, `transition(jobId, to, extra, expectedAttempt?)`. Each `transition` uses `ConditionExpression: #status IN (...)`. On `ConditionalCheckFailedException` it returns `false` instead of throwing.
-- [ ] **2.6 Logger** (`logger.ts`): `pino` with `base: { service }`, ISO timestamps, redaction for `authorization`, `*.secret*` and presigned URLs. Export `jobLogger(jobId) => logger.child({ jobId })`.
-- [ ] **2.7 File type detection** (`filetype.ts`): magic bytes. PNG `89 50 4E 47`, JPG `FF D8 FF`, PDF `25 50 44 46 2D`. Also the allowed MIME types, extensions and max size (for example 20 MB).
-- [ ] **2.8 Unit tests** for status rules, file type detection and config.
+- [x] **2.5 Job repository** (tested with mocks; run against a real table in Phase 4) (`jobs-repo.ts`): `createJob`, `getJob`, `listRecentJobs`, `transition(jobId, to, extra, expectedAttempt?)`. Each `transition` uses `ConditionExpression: #status IN (...)`. On `ConditionalCheckFailedException` it returns `false` instead of throwing.
+- [x] **2.6 Logger** (`logger.ts`): `pino` with `base: { service }`, ISO timestamps, redaction for `authorization`, `*.secret*` and presigned URLs. Export `jobLogger(jobId) => logger.child({ jobId })`.
+- [x] **2.7 File type detection** (`filetype.ts`): magic bytes. PNG `89 50 4E 47`, JPG `FF D8 FF`, PDF `25 50 44 46 2D`. Also the allowed MIME types, extensions and max size (for example 20 MB).
+- [x] **2.8 Unit tests** for status rules, file type detection and config.
 
 **Check it yourself**
 - `npm test -w @fileforge/shared`: read each test name aloud; each should describe one rule (for example "completed cannot go back to processing").
@@ -796,7 +796,8 @@ Every row is created with a CDK `grant*` call. No wildcard actions or resources 
 1. **Presigned URL host locally.** Inside Compose the API reaches Floci at `http://aws:4566`, but the browser can only reach `http://localhost:4566`. The host is part of the signature, so presign with a separate S3 client built from `AWS_PUBLIC_ENDPOINT_URL`. Still "only env vars change".
 2. **Lambda networking locally.** Floci runs the Lambda in its own Docker container. `localhost` there is the Lambda container itself. Set the function's `AWS_ENDPOINT_URL` to the address Floci documents for Lambda→emulator calls (often injected automatically; check and write it in `compatibility.md`).
 3. **Path-style addressing** only when an endpoint is set (`forcePathStyle: !!endpoint`). Virtual-hosted style on AWS.
-4. **Content-Type is signed** in the presigned PUT. The browser must send exactly the same `Content-Type`, or S3 returns `SignatureDoesNotMatch`.
+4. **Content-Type is signed** in the presigned PUT. The browser must send exactly the same `Content-Type`, or S3 returns `SignatureDoesNotMatch`. The SDK does **not** do this by default (it signs only `host`): pass `signableHeaders: new Set(['content-type'])` to `getSignedUrl` (done in `packages/shared/src/aws.ts`).
+4a. **Checksums in presigned PUT URLs.** Recent SDK v3 versions add a CRC32 checksum to uploads by default; in a presigned URL the browser would have to send it, so uploads fail. Create the S3 client with `requestChecksumCalculation: 'WHEN_REQUIRED'` and `responseChecksumValidation: 'WHEN_REQUIRED'` (done in `aws.ts`).
 5. **A presigned PUT can't enforce size.** The Lambda checks `ContentLength`. (A presigned POST with `content-length-range` would, but the brief asks for PUT.)
 6. **S3 keys in EventBridge events are URL-encoded** (spaces become `+`). Decode before use; sanitize file names in the API to avoid this as much as possible.
 7. **At-least-once delivery.** Duplicate S3 events and duplicate SQS messages both happen. The Lambda checks status before enqueueing; the worker checks for `completed` and writes deterministic output keys.
