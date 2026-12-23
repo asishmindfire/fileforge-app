@@ -1,10 +1,29 @@
 // CoreStack holds the core infrastructure (S3, DynamoDB, SQS, Lambda, EventBridge) that is needed
 // for both local (emulator, via cdklocal) and AWS deployments.
+import { fileURLToPath } from 'node:url';
 import { Duration, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
+import * as lambda from 'aws-cdk-lib/aws-lambda';
+import { NodejsFunction, OutputFormat } from 'aws-cdk-lib/aws-lambda-nodejs';
+import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as sqs from 'aws-cdk-lib/aws-sqs';
 import type { Construct } from 'constructs';
+
+/** Validate Lambda source. Resolved from this file, so synth works from any folder. */
+const VALIDATE_ENTRY = fileURLToPath(
+  new URL('../../../apps/lambda-validate/src/handler.ts', import.meta.url),
+);
+
+/** 20 MB, same as DEFAULT_MAX_UPLOAD_BYTES in packages/shared/src/filetype.ts. */
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+
+/**
+ * Emulator address as seen from INSIDE the Lambda container (Appendix E, gotcha #2).
+ * `localhost` there is the Lambda container itself, so use Docker Desktop's name for the host PC,
+ * which forwards to Floci's published port. To be verified at the first local deploy (4.9).
+ */
+const LOCAL_LAMBDA_AWS_ENDPOINT = 'http://host.docker.internal:4566';
 
 /** Where the stack is deployed. `local` = the emulator, `aws` = a real account. */
 export type DeployTarget = 'local' | 'aws';
@@ -29,6 +48,8 @@ export class CoreStack extends Stack {
   readonly jobsQueue: sqs.Queue;
   /** Messages that failed 3 times. The DLQ alarm watches it. */
   readonly jobsDlq: sqs.Queue;
+  /** Called by EventBridge for each upload: validates the file and enqueues the job (Phase 6). */
+  readonly validateFn: NodejsFunction;
 
   constructor(scope: Construct, id: string, props: CoreStackProps) {
     super(scope, id, props);
@@ -107,6 +128,42 @@ export class CoreStack extends Stack {
     });
 
     // 4.5 Lambda validate
+    // Own log group so it has a retention and is removed by cdk destroy (Lambda's default group is kept forever).
+    const validateLogGroup = new logs.LogGroup(this, 'ValidateLogs', {
+      retention: logs.RetentionDays.ONE_WEEK,
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+
+    this.validateFn = new NodejsFunction(this, 'ValidateFn', {
+      entry: VALIDATE_ENTRY,
+      handler: 'handler', // the exported function name in handler.ts
+      runtime: lambda.Runtime.NODEJS_22_X,
+      architecture: lambda.Architecture.ARM_64, // Graviton: cheaper
+      memorySize: 256,
+      timeout: Duration.seconds(30),
+      logGroup: validateLogGroup,
+      // Exactly what lambdaConfigSchema in packages/shared/src/config.ts requires.
+      environment: {
+        JOBS_TABLE: this.jobsTable.tableName,
+        JOBS_QUEUE_URL: this.jobsQueue.queueUrl,
+        MAX_UPLOAD_BYTES: String(MAX_UPLOAD_BYTES),
+        // Only locally. On AWS the SDK uses the real endpoints.
+        ...(props.target === 'local' ? { AWS_ENDPOINT_URL: LOCAL_LAMBDA_AWS_ENDPOINT } : {}),
+      },
+      // esbuild bundles handler.ts + @fileforge/shared + packages into one file.
+      bundling: {
+        format: OutputFormat.ESM, // our code is ESM ("type": "module")
+        target: 'node22',
+        mainFields: ['module', 'main'],
+        // Some bundled packages still call require(); ESM has no require, so create one.
+        banner: "import { createRequire } from 'module'; const require = createRequire(import.meta.url);",
+        // The AWS SDK is bundled (not taken from the runtime) so the version matches what we test with.
+        externalModules: [],
+        sourceMap: true, // stack traces point at the .ts lines
+        minify: false,
+      },
+    });
+
     // 4.6 EventBridge rule -> Lambda
     // 4.7 Grants
     // 4.8 Outputs
