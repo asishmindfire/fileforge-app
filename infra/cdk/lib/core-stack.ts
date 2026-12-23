@@ -1,6 +1,7 @@
 // CoreStack holds the core infrastructure (S3, DynamoDB, SQS, Lambda, EventBridge) that is needed
 // for both local (emulator, via cdklocal) and AWS deployments.
 import { Duration, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
+import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import type { Construct } from 'constructs';
 
@@ -21,6 +22,8 @@ export class CoreStack extends Stack {
   readonly uploadsBucket: s3.Bucket;
   /** Thumbnails and metadata written by the worker. */
   readonly outputsBucket: s3.Bucket;
+  /** Job status. Key layout: Appendix A of the plan and packages/shared/src/keys.ts. */
+  readonly jobsTable: dynamodb.Table;
 
   constructor(scope: Construct, id: string, props: CoreStackProps) {
     super(scope, id, props);
@@ -62,6 +65,24 @@ export class CoreStack extends Stack {
     });
 
     // 4.3 DynamoDB table (Jobs)
+    // pk = FILE#<jobId>, sk = META. No tableName: services get the generated name from outputs (4.8).
+    this.jobsTable = new dynamodb.Table(this, 'JobsTable', {
+      partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'sk', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST, // on-demand
+      timeToLiveAttribute: 'expiresAt', // DynamoDB deletes the row after this time (set by createJob, 7 days)
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+
+    // "Recent jobs, newest first": gsi1pk = JOBS for every job, gsi1sk = <createdAt>#<jobId>.
+    // Used by listRecentJobs() in packages/shared/src/jobs-repo.ts.
+    this.jobsTable.addGlobalSecondaryIndex({
+      indexName: 'gsi1',
+      partitionKey: { name: 'gsi1pk', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'gsi1sk', type: dynamodb.AttributeType.STRING },
+      projectionType: dynamodb.ProjectionType.ALL, // the index holds full rows
+    });
+
     // 4.4 SQS queues (jobs, jobs-dlq)
     // 4.5 Lambda validate
     // 4.6 EventBridge rule -> Lambda
