@@ -3,6 +3,8 @@
 import { fileURLToPath } from 'node:url';
 import { Duration, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
+import * as events from 'aws-cdk-lib/aws-events';
+import * as targets from 'aws-cdk-lib/aws-events-targets';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { NodejsFunction, OutputFormat } from 'aws-cdk-lib/aws-lambda-nodejs';
 import * as logs from 'aws-cdk-lib/aws-logs';
@@ -50,6 +52,10 @@ export class CoreStack extends Stack {
   readonly jobsDlq: sqs.Queue;
   /** Called by EventBridge for each upload: validates the file and enqueues the job (Phase 6). */
   readonly validateFn: NodejsFunction;
+  /** Upload events the Lambda still failed on after EventBridge's retries. */
+  readonly validateDlq: sqs.Queue;
+  /** S3 "Object Created" in uploads/ -> validate Lambda. */
+  readonly uploadCreatedRule: events.Rule;
 
   constructor(scope: Construct, id: string, props: CoreStackProps) {
     super(scope, id, props);
@@ -165,6 +171,36 @@ export class CoreStack extends Stack {
     });
 
     // 4.6 EventBridge rule -> Lambda
+    // Second safety net: the jobs DLQ catches worker failures, this one catches Lambda failures,
+    // so an upload is never silently lost.
+    this.validateDlq = new sqs.Queue(this, 'ValidateDlq', {
+      retentionPeriod: Duration.days(14),
+      enforceSSL: true,
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+
+    // Same pattern as the event-pattern.json written by hand in step 4.0.
+    this.uploadCreatedRule = new events.Rule(this, 'UploadCreatedRule', {
+      description: 'S3 Object Created in the uploads bucket (uploads/ prefix) -> validate Lambda',
+      eventPattern: {
+        source: ['aws.s3'],
+        detailType: ['Object Created'],
+        detail: {
+          bucket: { name: [this.uploadsBucket.bucketName] },
+          object: { key: events.Match.prefix('uploads/') },
+        },
+      },
+      targets: [
+        // CDK also adds the Lambda permission that lets EventBridge invoke the function,
+        // and a queue policy that lets EventBridge send to the DLQ.
+        new targets.LambdaFunction(this.validateFn, {
+          retryAttempts: 2, // 1 try + 2 retries when the Lambda throws (step 6.8)
+          maxEventAge: Duration.hours(1), // stop retrying events older than this
+          deadLetterQueue: this.validateDlq,
+        }),
+      ],
+    });
+
     // 4.7 Grants
     // 4.8 Outputs
   }
