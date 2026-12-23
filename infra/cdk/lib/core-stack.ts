@@ -1,7 +1,7 @@
 // CoreStack holds the core infrastructure (S3, DynamoDB, SQS, Lambda, EventBridge) that is needed
 // for both local (emulator, via cdklocal) and AWS deployments.
 import { fileURLToPath } from 'node:url';
-import { Duration, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
+import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as events from 'aws-cdk-lib/aws-events';
 import * as targets from 'aws-cdk-lib/aws-events-targets';
@@ -64,10 +64,17 @@ export class CoreStack extends Stack {
 
     // 4.2 S3 buckets (uploads, outputs)
     // No bucketName: CDK generates a unique one (names are global on AWS). Services get it from outputs (4.8).
+    //
+    // CDK helper Lambdas (custom resources) call S3 at its real AWS address over HTTPS (port 443).
+    // On Floci that address points at the emulator, which only listens on 4566, so they fail
+    // (ECONNREFUSED <floci-ip>:443, see docs/compatibility.md). So locally we avoid them:
+    //   - autoDeleteObjects only on AWS (Floci wipes everything on restart anyway)
+    //   - EventBridge is switched on below without CDK's `eventBridgeEnabled` helper
+    const autoDeleteObjects = props.target === 'aws';
+
     this.uploadsBucket = new s3.Bucket(this, 'UploadsBucket', {
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
       enforceSSL: true, // bucket policy denies plain http
-      eventBridgeEnabled: true, // "Object Created" events -> EventBridge (same switch as step 4.0)
       encryption: s3.BucketEncryption.S3_MANAGED, // SSE-S3
       // Lets the web page PUT the file straight to S3 with the presigned URL.
       cors: [
@@ -84,8 +91,16 @@ export class CoreStack extends Stack {
         { abortIncompleteMultipartUploadAfter: Duration.days(1) },
       ],
       removalPolicy: RemovalPolicy.DESTROY, // cdk destroy deletes the bucket
-      autoDeleteObjects: true, // ...after emptying it (adds a small helper Lambda)
+      autoDeleteObjects, // ...after emptying it (AWS only: adds a helper Lambda)
     });
+
+    // "Object Created" events -> EventBridge (same switch as {"EventBridgeConfiguration":{}} in step 4.0).
+    // Set directly on the CloudFormation bucket (escape hatch) instead of `eventBridgeEnabled: true`,
+    // which uses a helper Lambda. Works the same on AWS and locally.
+    const cfnUploadsBucket = this.uploadsBucket.node.defaultChild as s3.CfnBucket;
+    cfnUploadsBucket.notificationConfiguration = {
+      eventBridgeConfiguration: { eventBridgeEnabled: true },
+    };
 
     this.outputsBucket = new s3.Bucket(this, 'OutputsBucket', {
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
@@ -93,7 +108,7 @@ export class CoreStack extends Stack {
       encryption: s3.BucketEncryption.S3_MANAGED,
       lifecycleRules: [{ expiration: Duration.days(7) }],
       removalPolicy: RemovalPolicy.DESTROY,
-      autoDeleteObjects: true,
+      autoDeleteObjects,
     });
 
     // 4.3 DynamoDB table (Jobs)
@@ -207,6 +222,32 @@ export class CoreStack extends Stack {
     this.uploadsBucket.grantRead(this.validateFn);
     this.jobsTable.grantReadWriteData(this.validateFn);
     this.jobsQueue.grantSendMessages(this.validateFn);
-    // 4.8 Outputs
+
+    // 4.8 Outputs: generated names the services need. Printed after deploy, and written to
+    // .env.local by `npm run local:deploy` (4.9). No exportName: stacks share objects, not exports.
+    new CfnOutput(this, 'UploadsBucketName', {
+      value: this.uploadsBucket.bucketName,
+      description: 'UPLOADS_BUCKET: originals uploaded by the browser',
+    });
+    new CfnOutput(this, 'OutputsBucketName', {
+      value: this.outputsBucket.bucketName,
+      description: 'OUTPUTS_BUCKET: thumbnails and metadata from the worker',
+    });
+    new CfnOutput(this, 'JobsTableName', {
+      value: this.jobsTable.tableName,
+      description: 'JOBS_TABLE: job status',
+    });
+    new CfnOutput(this, 'JobsQueueUrl', {
+      value: this.jobsQueue.queueUrl,
+      description: 'JOBS_QUEUE_URL: jobs waiting for the worker',
+    });
+    new CfnOutput(this, 'JobsDlqUrl', {
+      value: this.jobsDlq.queueUrl,
+      description: 'Jobs the worker failed 3 times (for inspection)',
+    });
+    new CfnOutput(this, 'ValidateDlqUrl', {
+      value: this.validateDlq.queueUrl,
+      description: 'Upload events the validate Lambda failed on (for inspection)',
+    });
   }
 }

@@ -32,8 +32,29 @@ before debugging the code.
 
 - `infra/local/docker-compose.yml` mounts `/var/run/docker.sock` so Floci can start Lambda containers.
 - On Windows, Docker Desktop translates this path.
-- Status: **not verified yet.** Check in Phase 7, when the validate Lambda is deployed
-  (run `docker ps` during an upload and look for a second container).
+- Status: **works** (2026-12-23, step 4.9). During `cdklocal deploy`, Floci started CDK's
+  `autoDeleteObjects` helper Lambda in its own container and returned its logs.
+
+## CDK helper Lambdas (custom resources)
+
+_Seen 2026-12-23 (step 4.9, first `cdklocal deploy CoreStack`)._
+
+- Deploy failed on `Custom::S3AutoDeleteObjects` with `connect ECONNREFUSED 172.21.0.2:443`.
+- `172.21.0.2` is Floci's container IP. CDK's helper Lambdas have no `AWS_ENDPOINT_URL`, so they call
+  S3 at its normal AWS address over HTTPS (port 443). Inside Floci's Lambda containers that address
+  reaches Floci (likely Floci resolves AWS hostnames to itself; not confirmed in its docs), but Floci
+  only listens on 4566, so 443 is refused.
+- Affects every CDK feature that adds a helper Lambda. In CoreStack: `autoDeleteObjects` and
+  `eventBridgeEnabled` on S3 buckets.
+
+**What we do** (`infra/cdk/lib/core-stack.ts`):
+
+- `autoDeleteObjects` only when `env=aws`. Locally not needed: Floci wipes everything on restart.
+- EventBridge notifications are set directly on the CloudFormation bucket
+  (`NotificationConfiguration.EventBridgeConfiguration`) instead of `eventBridgeEnabled: true`.
+  Same result on AWS, no helper Lambda.
+- Rule for later phases: avoid CDK constructs that add custom resources in CoreStack, or enable them
+  for `env=aws` only.
 
 ## Open items
 
