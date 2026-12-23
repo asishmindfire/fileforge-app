@@ -1,6 +1,7 @@
 // CoreStack holds the core infrastructure (S3, DynamoDB, SQS, Lambda, EventBridge) that is needed
 // for both local (emulator, via cdklocal) and AWS deployments.
-import { Stack, type StackProps } from 'aws-cdk-lib';
+import { Duration, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
+import * as s3 from 'aws-cdk-lib/aws-s3';
 import type { Construct } from 'constructs';
 
 /** Where the stack is deployed. `local` = the emulator, `aws` = a real account. */
@@ -16,6 +17,10 @@ export interface CoreStackProps extends StackProps {
 export class CoreStack extends Stack {
   readonly target: DeployTarget;
   readonly webOrigin: string;
+  /** Originals uploaded by the browser (presigned PUT). Sends events to EventBridge. */
+  readonly uploadsBucket: s3.Bucket;
+  /** Thumbnails and metadata written by the worker. */
+  readonly outputsBucket: s3.Bucket;
 
   constructor(scope: Construct, id: string, props: CoreStackProps) {
     super(scope, id, props);
@@ -23,6 +28,39 @@ export class CoreStack extends Stack {
     this.webOrigin = props.webOrigin;
 
     // 4.2 S3 buckets (uploads, outputs)
+    // No bucketName: CDK generates a unique one (names are global on AWS). Services get it from outputs (4.8).
+    this.uploadsBucket = new s3.Bucket(this, 'UploadsBucket', {
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      enforceSSL: true, // bucket policy denies plain http
+      eventBridgeEnabled: true, // "Object Created" events -> EventBridge (same switch as step 4.0)
+      encryption: s3.BucketEncryption.S3_MANAGED, // SSE-S3
+      // Lets the web page PUT the file straight to S3 with the presigned URL.
+      cors: [
+        {
+          allowedMethods: [s3.HttpMethods.PUT],
+          allowedOrigins: [props.webOrigin],
+          allowedHeaders: ['content-type'],
+          exposedHeaders: ['ETag'],
+        },
+      ],
+      lifecycleRules: [
+        // 7 days = same as the job rows' TTL (JOB_TTL_DAYS in packages/shared).
+        { prefix: 'uploads/', expiration: Duration.days(7) },
+        { abortIncompleteMultipartUploadAfter: Duration.days(1) },
+      ],
+      removalPolicy: RemovalPolicy.DESTROY, // cdk destroy deletes the bucket
+      autoDeleteObjects: true, // ...after emptying it (adds a small helper Lambda)
+    });
+
+    this.outputsBucket = new s3.Bucket(this, 'OutputsBucket', {
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      enforceSSL: true,
+      encryption: s3.BucketEncryption.S3_MANAGED,
+      lifecycleRules: [{ expiration: Duration.days(7) }],
+      removalPolicy: RemovalPolicy.DESTROY,
+      autoDeleteObjects: true,
+    });
+
     // 4.3 DynamoDB table (Jobs)
     // 4.4 SQS queues (jobs, jobs-dlq)
     // 4.5 Lambda validate
