@@ -40,6 +40,5 @@ before debugging the code.
 Fill these in as the later phases reach them:
 
 - [ ] Presigned URL host (browser vs. container endpoint), Phase 5
-- [ ] S3 → EventBridge event shape vs. real AWS, Phase 7
 - [ ] Lambda → emulator networking (which endpoint the function must use), Phase 7
 - [ ] CloudWatch alarm evaluation (whether alarms ever change state locally), Phase 9

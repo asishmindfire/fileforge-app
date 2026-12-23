@@ -319,11 +319,11 @@ Everything that must behave the same in API, worker and Lambda goes here.
 - Why the Docker socket is mounted: Floci starts real containers to run Lambda functions.
 - What an "endpoint" is: the same AWS API, served from `localhost:4566` instead of `amazonaws.com`.
 
-- [ ] **3.1** Create `infra/local/docker-compose.yml` with the `aws` service from the brief (`floci/floci:2.7.0`, port `127.0.0.1:4566`, Docker socket mounted).
+- [x] **3.1** Create `infra/local/docker-compose.yml` with the `aws` service from the brief (`floci/floci:2.7.0`, port `127.0.0.1:4566`, Docker socket mounted).
   - On Windows/Docker Desktop the `/var/run/docker.sock` mount works; check that Lambda containers can start.
-- [ ] **3.2** First, by hand: run `docker compose -f infra/local/docker-compose.yml up -d`, then `docker compose ... logs -f aws` and watch it start. Only then write `scripts/wait-for-aws.ts`, which polls `http://localhost:4566` until it answers.
-- [ ] **3.3** Smoke test by hand: `aws s3 mb s3://smoke --profile local`, `aws s3 cp test-fixtures/sample.png s3://smoke/ --profile local`, `aws s3 ls s3://smoke --profile local`. Then stop and start the container: is the bucket still there? (Write the answer in `docs/compatibility.md`.)
-- [ ] **3.4** Start `docs/compatibility.md`: record the Floci version, Docker Desktop version and OS.
+- [x] **3.2** First, by hand: run `docker compose -f infra/local/docker-compose.yml up -d`, then `docker compose ... logs -f aws` and watch it start. Only then write `scripts/wait-for-aws.ts`, which polls `http://localhost:4566` until it answers.
+- [x] **3.3** Smoke test by hand: `aws s3 mb s3://smoke --profile local`, `aws s3 cp test-fixtures/sample.png s3://smoke/ --profile local`, `aws s3 ls s3://smoke --profile local`. Then stop and start the container: is the bucket still there? (Write the answer in `docs/compatibility.md`.)
+- [x] **3.4** Start `docs/compatibility.md`: record the Floci version, Docker Desktop version and OS.
 
 **Done when:** `npm run local:up` starts Floci and the smoke test passes.
 
@@ -338,7 +338,7 @@ Everything that must behave the same in API, worker and Lambda goes here.
 - SQS: visibility timeout, `maxReceiveCount`, dead-letter queue.
 - EventBridge: event pattern matching (what the S3 "Object Created" event looks like).
 
-- [ ] **4.0 Build the pipeline by hand first (learning step, not kept).** Before writing CDK, create each piece on the emulator with the CLI and push one file through, so you see every hop:
+- [x] **4.0 Build the pipeline by hand first (learning step, not kept).** Before writing CDK, create each piece on the emulator with the CLI and push one file through, so you see every hop:
   1. Buckets: `aws s3 mb s3://uploads-manual --profile local`, then turn on EventBridge notifications with `aws s3api put-bucket-notification-configuration --bucket uploads-manual --notification-configuration '{\"EventBridgeConfiguration\":{}}' --profile local`.
   2. Queues: create `jobs-dlq-manual`, get its ARN (`aws sqs get-queue-attributes --attribute-names QueueArn`), then create `jobs-manual` with a `RedrivePolicy` of `maxReceiveCount: 3` pointing at the DLQ.
   3. Table: `aws dynamodb create-table` with `pk`/`sk` and on-demand billing.
