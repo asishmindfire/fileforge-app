@@ -3,6 +3,7 @@
 import { Duration, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as sqs from 'aws-cdk-lib/aws-sqs';
 import type { Construct } from 'constructs';
 
 /** Where the stack is deployed. `local` = the emulator, `aws` = a real account. */
@@ -24,6 +25,10 @@ export class CoreStack extends Stack {
   readonly outputsBucket: s3.Bucket;
   /** Job status. Key layout: Appendix A of the plan and packages/shared/src/keys.ts. */
   readonly jobsTable: dynamodb.Table;
+  /** Jobs waiting for the worker. Filled by the validate Lambda. */
+  readonly jobsQueue: sqs.Queue;
+  /** Messages that failed 3 times. The DLQ alarm watches it. */
+  readonly jobsDlq: sqs.Queue;
 
   constructor(scope: Construct, id: string, props: CoreStackProps) {
     super(scope, id, props);
@@ -84,6 +89,23 @@ export class CoreStack extends Stack {
     });
 
     // 4.4 SQS queues (jobs, jobs-dlq)
+    // DLQ first: the main queue's RedrivePolicy needs its ARN (same order as step 4.0).
+    this.jobsDlq = new sqs.Queue(this, 'JobsDlq', {
+      retentionPeriod: Duration.days(14), // the maximum: time to look at failed jobs
+      enforceSSL: true,
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+
+    this.jobsQueue = new sqs.Queue(this, 'JobsQueue', {
+      // Processing budget is about 60 s; 3x headroom so a slow job isn't redelivered while still running.
+      visibilityTimeout: Duration.seconds(180),
+      receiveMessageWaitTime: Duration.seconds(20), // long polling: fewer empty receives
+      // Received 3 times without being deleted -> moved to the DLQ.
+      deadLetterQueue: { queue: this.jobsDlq, maxReceiveCount: 3 },
+      enforceSSL: true,
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+
     // 4.5 Lambda validate
     // 4.6 EventBridge rule -> Lambda
     // 4.7 Grants
