@@ -201,7 +201,12 @@ export class CoreStack extends Stack {
       ],
     });
 
-    // 4.7 Grants
+    // 4.7 Grants: least privilege, grant* methods only (exact resource ARNs, never '*').
+    // Validate Lambda (Phase 6): HeadObject + ranged GetObject, getJob/transition, SendMessage.
+    // API and worker roles are added in Phase 12.
+    this.uploadsBucket.grantRead(this.validateFn);
+    this.jobsTable.grantReadWriteData(this.validateFn);
+    this.jobsQueue.grantSendMessages(this.validateFn);
     // 4.8 Outputs
   }
 }
