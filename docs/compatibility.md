@@ -45,6 +45,16 @@ _Checked 2026-12-24 (Phase 6, deployed validate Lambda)._
 - Without it, the SDK would use the AWS hostnames, which reach Floci on port 443 and fail
   (see "CDK helper Lambdas" below).
 
+## SQS retries and DLQ (worker)
+
+_Checked 2026-12-24 (Phase 7, worker against Floci)._
+
+- `ChangeMessageVisibility` works: `broken.pdf` came back after 10 s and then 20 s (our backoff),
+  not after the queue's 180 s.
+- `ApproximateReceiveCount` is returned and counts 1, 2, 3.
+- Redrive works like AWS: after the 3rd receive (visibility set to 0), the next receive moved the
+  message to `jobs-dlq`. The job row ended `failed` / `PROCESSING_FAILED`.
+
 ## CDK helper Lambdas (custom resources)
 
 _Seen 2026-12-23 (step 4.9, first `cdklocal deploy CoreStack`)._
