@@ -1,0 +1,13 @@
+# Keeps the Docker build context small and secrets out of images.
+**/node_modules
+**/dist
+**/cdk.out
+**/*.tsbuildinfo
+.git
+.env
+.env.*
+!.env.example
+temp
+test-fixtures
+coverage
+*.log

@@ -56,10 +56,22 @@ _Seen 2026-12-23 (step 4.9, first `cdklocal deploy CoreStack`)._
 - Rule for later phases: avoid CDK constructs that add custom resources in CoreStack, or enable them
   for `env=aws` only.
 
+## Presigned URLs
+
+_Checked 2026-12-23 (Phase 5, API against Floci)._
+
+- `POST /api/jobs` returns a URL on `localhost:4566` (path-style); `curl -X PUT --upload-file` to it
+  works and the object appears in the uploads bucket.
+- **Floci does not check the signature.** A PUT with `Content-Type: image/jpeg` to a URL signed for
+  `image/png` returned `200`. Real S3 returns `403 SignatureDoesNotMatch`. The signing itself is
+  covered by unit tests (`X-Amz-SignedHeaders` contains `content-type`); the real rejection can
+  only be seen on AWS (Phase 15).
+- Not checked yet: whether Floci rejects an expired URL (wait > 5 min and reuse it).
+
 ## Open items
 
 Fill these in as the later phases reach them:
 
-- [ ] Presigned URL host (browser vs. container endpoint), Phase 5
+- [ ] Presigned URL host when the API runs in Compose (`AWS_PUBLIC_ENDPOINT_URL`), Phase 9
 - [ ] Lambda → emulator networking (which endpoint the function must use), Phase 7
 - [ ] CloudWatch alarm evaluation (whether alarms ever change state locally), Phase 9

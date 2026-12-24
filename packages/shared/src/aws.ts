@@ -1,8 +1,9 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import { SQSClient } from '@aws-sdk/client-sqs';
+import { SendMessageCommand, SQSClient } from '@aws-sdk/client-sqs';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { JobMessageSchema, type JobMessage } from './types.js';
 
 /**
  * THE ONE SWITCH (requirement R3): the same code talks to the emulator or to AWS,
@@ -103,6 +104,23 @@ export function presignUpload(
       signableHeaders: new Set(['content-type']),
     },
   );
+}
+
+/**
+ * Puts a job on the jobs queue for the worker. Used by the validate Lambda and by the API's retry.
+ * The message is checked against JobMessageSchema first, so a bad message fails here, not in the worker.
+ * jobId is also a message attribute, so it shows in the SQS console and DLQ tools without parsing the body.
+ */
+export async function sendJobMessage(sqs: SQSClient, queueUrl: string, message: JobMessage): Promise<string> {
+  const body = JobMessageSchema.parse(message);
+  const result = await sqs.send(
+    new SendMessageCommand({
+      QueueUrl: queueUrl,
+      MessageBody: JSON.stringify(body),
+      MessageAttributes: { jobId: { DataType: 'String', StringValue: body.jobId } },
+    }),
+  );
+  return result.MessageId ?? '';
 }
 
 /** URL the browser uses to download an output. `downloadName` makes the browser save it instead of opening it. */
