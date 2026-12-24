@@ -181,6 +181,55 @@ export function createJobsRepo(
         throw err;
       }
     },
+
+    /**
+     * Validate Lambda: records that the job is being put on the queue (status stays pending).
+     * Only succeeds once per upload: if S3 sends the same event twice, the second call returns
+     * null, so the job is queued only once. Also null if the job is no longer pending.
+     */
+    async markQueued(jobId: string): Promise<Job | null> {
+      try {
+        const { Attributes } = await ddb.send(
+          new UpdateCommand({
+            TableName: tableName,
+            Key: { pk: jobPk(jobId), sk: JOB_SK },
+            UpdateExpression: 'SET #queuedAt = :now, #updatedAt = :now',
+            ConditionExpression:
+              'attribute_exists(pk) AND #status = :pending AND attribute_not_exists(#queuedAt)',
+            ExpressionAttributeNames: {
+              '#queuedAt': 'queuedAt',
+              '#updatedAt': 'updatedAt',
+              '#status': 'status',
+            },
+            ExpressionAttributeValues: { ':now': now().toISOString(), ':pending': 'pending' },
+            ReturnValues: 'ALL_NEW',
+          }),
+        );
+        return Attributes ? toJob(Attributes) : null;
+      } catch (err) {
+        if (err instanceof ConditionalCheckFailedException) return null;
+        throw err;
+      }
+    },
+
+    /** Undoes markQueued when SendMessage failed, so EventBridge's retry of the event can queue it. */
+    async clearQueued(jobId: string): Promise<void> {
+      try {
+        await ddb.send(
+          new UpdateCommand({
+            TableName: tableName,
+            Key: { pk: jobPk(jobId), sk: JOB_SK },
+            UpdateExpression: 'REMOVE #queuedAt',
+            ConditionExpression: 'attribute_exists(pk) AND #status = :pending',
+            ExpressionAttributeNames: { '#queuedAt': 'queuedAt', '#status': 'status' },
+            ExpressionAttributeValues: { ':pending': 'pending' },
+          }),
+        );
+      } catch (err) {
+        if (err instanceof ConditionalCheckFailedException) return; // no longer pending: nothing to undo
+        throw err;
+      }
+    },
   };
 }
 

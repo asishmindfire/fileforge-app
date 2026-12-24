@@ -35,6 +35,16 @@ before debugging the code.
 - Status: **works** (2026-12-23, step 4.9). During `cdklocal deploy`, Floci started CDK's
   `autoDeleteObjects` helper Lambda in its own container and returned its logs.
 
+## Lambda -> emulator networking
+
+_Checked 2026-12-24 (Phase 6, deployed validate Lambda)._
+
+- `AWS_ENDPOINT_URL=http://host.docker.internal:4566` (set by CoreStack for `env=local` only) works
+  from inside Floci's Lambda containers: the Lambda read the job from DynamoDB, did HeadObject and a
+  ranged GetObject (`Range: bytes=0-15`) on S3, and sent the SQS message.
+- Without it, the SDK would use the AWS hostnames, which reach Floci on port 443 and fail
+  (see "CDK helper Lambdas" below).
+
 ## CDK helper Lambdas (custom resources)
 
 _Seen 2026-12-23 (step 4.9, first `cdklocal deploy CoreStack`)._
@@ -73,5 +83,5 @@ _Checked 2026-12-23 (Phase 5, API against Floci)._
 Fill these in as the later phases reach them:
 
 - [ ] Presigned URL host when the API runs in Compose (`AWS_PUBLIC_ENDPOINT_URL`), Phase 9
-- [ ] Lambda → emulator networking (which endpoint the function must use), Phase 7
+- [x] Lambda → emulator networking: `http://host.docker.internal:4566` works (see above)
 - [ ] CloudWatch alarm evaluation (whether alarms ever change state locally), Phase 9

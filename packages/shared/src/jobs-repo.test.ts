@@ -140,3 +140,35 @@ describe('transition', () => {
     await expect(repo.transition(JOB_ID, 'processing')).rejects.toThrow('network down');
   });
 });
+
+describe('markQueued / clearQueued', () => {
+  it('sets queuedAt only if still pending and not queued yet', async () => {
+    ddbMock.on(UpdateCommand).resolves({ Attributes: { jobId: JOB_ID, status: 'pending', queuedAt: 'x' } });
+
+    expect(await repo.markQueued(JOB_ID)).toMatchObject({ queuedAt: 'x' });
+
+    const input = ddbMock.commandCalls(UpdateCommand)[0]?.args[0].input;
+    expect(input?.ConditionExpression).toBe(
+      'attribute_exists(pk) AND #status = :pending AND attribute_not_exists(#queuedAt)',
+    );
+    expect(input?.ExpressionAttributeValues?.[':now']).toBe(NOW.toISOString());
+  });
+
+  it('returns null for a duplicate (already queued)', async () => {
+    ddbMock
+      .on(UpdateCommand)
+      .rejects(new ConditionalCheckFailedException({ message: 'failed', $metadata: {} }));
+    expect(await repo.markQueued(JOB_ID)).toBeNull();
+  });
+
+  it('clearQueued removes queuedAt, and ignores a job that moved on', async () => {
+    ddbMock.on(UpdateCommand).resolves({});
+    await repo.clearQueued(JOB_ID);
+    expect(ddbMock.commandCalls(UpdateCommand)[0]?.args[0].input.UpdateExpression).toBe('REMOVE #queuedAt');
+
+    ddbMock
+      .on(UpdateCommand)
+      .rejects(new ConditionalCheckFailedException({ message: 'failed', $metadata: {} }));
+    await expect(repo.clearQueued(JOB_ID)).resolves.toBeUndefined();
+  });
+});

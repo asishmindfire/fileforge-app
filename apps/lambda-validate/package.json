@@ -6,10 +6,20 @@
   "type": "module",
   "main": "./src/handler.ts",
   "scripts": {
+    "invoke": "tsx --env-file=../../.env.local scripts/invoke-local.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@fileforge/shared": "*"
+    "@aws-sdk/client-s3": "^3.1197.0",
+    "@fileforge/shared": "*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1197.0",
+    "@aws-sdk/client-sqs": "^3.1197.0",
+    "@aws-sdk/lib-dynamodb": "^3.1197.0",
+    "@types/aws-lambda": "^8.10.166",
+    "aws-sdk-client-mock": "^4.1.0"
   }
 }

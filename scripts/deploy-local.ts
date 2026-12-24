@@ -118,6 +118,11 @@ function updateEnvFile(values: Record<string, string>): void {
 }
 
 // --- main ------------------------------------------------------------------------------------
+step('0. Build @fileforge/shared (the Lambda bundle uses its compiled dist/)');
+console.log('> npm run build -w @fileforge/shared');
+const build = spawnSync('npm run build -w @fileforge/shared', { cwd: ROOT, stdio: 'inherit', shell: true });
+if (build.status !== 0) fail('Building @fileforge/shared failed.');
+
 step('1. Wait for the emulator');
 await waitForEmulator();
 
